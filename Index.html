@@ -1,1 +1,179 @@
  
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Break Control</title>
+
+<style>
+body{
+    font-family:-apple-system,sans-serif;
+    background:linear-gradient(160deg,#111827,#1f2937);
+    color:white;
+    padding:20px;
+    text-align:center;
+}
+
+input{
+    padding:10px;
+    font-size:18px;
+    text-transform:uppercase;
+    width:80px;
+    text-align:center;
+    border-radius:10px;
+    border:none;
+}
+
+button{
+    padding:12px 16px;
+    margin:6px;
+    border-radius:12px;
+    border:none;
+    font-weight:bold;
+}
+
+.primary{background:#10b981;color:white;}
+.danger{background:#ef4444;color:white;}
+
+.card{
+    background:#1f2937;
+    padding:15px;
+    border-radius:16px;
+    margin-top:15px;
+}
+
+.activeBox{
+    background:#374151;
+    padding:10px;
+    border-radius:12px;
+    margin:6px 0;
+}
+
+.rankItem{
+    background:#111827;
+    padding:10px;
+    margin:6px 0;
+    border-radius:10px;
+}
+
+.gold{background:#f59e0b;color:black;}
+.silver{background:#9ca3af;color:black;}
+.bronze{background:#b45309;color:white;}
+</style>
+</head>
+
+<body>
+
+<h2>Break Control</h2>
+
+<div class="card">
+<input id="code" maxlength="2" placeholder="AB">
+<br>
+<button class="primary" onclick="start()">Start</button>
+</div>
+
+<div class="card">
+<h3>Active (max 5)</h3>
+<div id="active"></div>
+</div>
+
+<div class="card">
+<h3>🏆 Ranking Today</h3>
+<div id="rank"></div>
+</div>
+
+<div class="card">
+<h3>Total Today</h3>
+<div id="total"></div>
+</div>
+
+<script>
+let active = JSON.parse(localStorage.getItem('a') || '[]');
+let done = JSON.parse(localStorage.getItem('d') || '[]');
+
+function save(){
+    localStorage.setItem('a', JSON.stringify(active));
+    localStorage.setItem('d', JSON.stringify(done));
+}
+
+function start(){
+    let c = document.getElementById('code').value.toUpperCase();
+    if(c.length !== 2) return;
+
+    if(active.length >= 5) return alert("Max 5 active breaks");
+
+    if(active.some(b => b.c === c)) return alert("Already active");
+
+    active.push({c:c, s:Date.now()});
+    save();
+    update();
+}
+
+function end(i){
+    if(navigator.vibrate) navigator.vibrate(100);
+
+    let b = active[i];
+    b.e = Date.now();
+
+    done.push(b);
+    active.splice(i,1);
+
+    save();
+    update();
+}
+
+function fmt(ms){
+    let s = Math.floor(ms/1000);
+    return Math.floor(s/60)+"m "+(s%60)+"s";
+}
+
+function update(){
+
+    let now = Date.now();
+
+    // ACTIVE
+    let ahtml = "";
+    active.forEach((b,i)=>{
+        ahtml += `
+        <div class="activeBox">
+            <b>${b.c}</b> — ${fmt(now - b.s)}
+            <br>
+            <button class="danger" onclick="end(${i})">END</button>
+        </div>`;
+    });
+
+    document.getElementById('active').innerHTML = ahtml || "none";
+
+    // STATS
+    let today = new Date().toDateString();
+    let totals = {};
+    let total = 0;
+
+    done.forEach(b=>{
+        let mins = Math.floor((b.e - b.s)/60000);
+        total += mins;
+
+        if(new Date(b.s).toDateString() === today){
+            totals[b.c] = (totals[b.c] || 0) + mins;
+        }
+    });
+
+    // RANKING
+    let sorted = Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+
+    let rhtml = "";
+    sorted.forEach((x,i)=>{
+        let cls = i===0?"gold":i===1?"silver":i===2?"bronze":"";
+        rhtml += `<div class="rankItem ${cls}">#${i+1} ${x[0]} — ${x[1]} min</div>`;
+    });
+
+    document.getElementById('rank').innerHTML = rhtml || "none";
+    document.getElementById('total').innerHTML = total + " min";
+}
+
+setInterval(update, 1000);
+update();
+</script>
+
+</body>
+</html>
